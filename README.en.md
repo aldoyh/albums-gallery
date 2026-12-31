@@ -99,12 +99,13 @@ The experience uses WebGL and standard modern browser APIs. For best results, us
 
 ## Automated here.now Deployment
 
-This repository includes a GitHub Actions workflow at [.github/workflows/deploy-here-now.yml](/Users/aldoyh/Sites/RADIOBH/albums-gallery/.github/workflows/deploy-here-now.yml) that publishes to here.now whenever a GitHub deployment status becomes successful (and also supports manual runs).
+This repository includes a GitHub Actions workflow at [.github/workflows/deploy-here-now.yml](/Users/aldoyh/Sites/RADIOBH/albums-gallery/.github/workflows/deploy-here-now.yml) that publishes the gallery to `gallery.radiobh.here.now` on pushes to `main` (and also supports manual runs).
 
 Required GitHub settings:
 
 - Repository secret: `HERENOW_API_KEY`
 - Repository variable: `HERENOW_SLUG` (optional; defaults to `frosty-island-wss6`)
+- Repository variable: `HERENOW_WORKSPACE` (optional; defaults to `radiobh`)
 
 ## Privacy
 

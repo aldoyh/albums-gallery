@@ -17,6 +17,7 @@ jobs:
     env:
       HERENOW_API_KEY: ${{ secrets.HERENOW_API_KEY }}
       HERENOW_SLUG: ${{ vars.HERENOW_SLUG }}
+      HERENOW_WORKSPACE: ${{ vars.HERENOW_WORKSPACE }}
     steps:
       - name: Checkout deployment commit
         uses: actions/checkout@v4
@@ -40,7 +41,13 @@ jobs:
             echo "HERENOW_SLUG is not set; defaulting to ${HERENOW_SLUG}"
           fi
 
+          if [ -z "${HERENOW_WORKSPACE}" ]; then
+            HERENOW_WORKSPACE="radiobh"
+            echo "HERENOW_WORKSPACE is not set; defaulting to ${HERENOW_WORKSPACE}"
+          fi
+
           echo "HERENOW_SLUG=${HERENOW_SLUG}" >> "$GITHUB_ENV"
+          echo "HERENOW_WORKSPACE=${HERENOW_WORKSPACE}" >> "$GITHUB_ENV"
 
       - name: Build gallery
         run: ./build-and-run.sh --build-only
@@ -52,5 +59,6 @@ jobs:
         run: |
           "$HOME/.agents/skills/here-now/scripts/publish.sh" dist \
             --slug "${HERENOW_SLUG}" \
+            --workspace "${HERENOW_WORKSPACE}" \
             --api-key "${HERENOW_API_KEY}" \
             --client github-actions
