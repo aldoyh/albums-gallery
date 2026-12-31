@@ -1,0 +1,47 @@
+name: Deploy to here.now
+
+on:
+  deployment_status:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.event_name != 'deployment_status' || github.event.deployment_status.state == 'success'
+    runs-on: ubuntu-latest
+    env:
+      HERENOW_API_KEY: ${{ secrets.HERENOW_API_KEY }}
+      HERENOW_SLUG: ${{ vars.HERENOW_SLUG }}
+    steps:
+      - name: Checkout deployment commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha || github.sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate here.now configuration
+        run: |
+          if [ -z "${HERENOW_API_KEY}" ]; then
+            echo "Missing required secret: HERENOW_API_KEY" >&2
+            exit 1
+          fi
+
+          if [ -z "${HERENOW_SLUG}" ]; then
+            HERENOW_SLUG="frosty-island-wss6"
+            echo "HERENOW_SLUG is not set; defaulting to ${HERENOW_SLUG}"
+          fi
+
+          echo "HERENOW_SLUG=${HERENOW_SLUG}" >> "$GITHUB_ENV"
+
+      - name: Publish to here.now
+        run: |
+          npx --yes here-now@latest deploy . \
+            --slug "${HERENOW_SLUG}" \
+            --api-key "${HERENOW_API_KEY}" \
+            --client github-actions

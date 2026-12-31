@@ -97,6 +97,15 @@ The gallery uses local files from `thumbs/` and year metadata from `radio_bahrai
 
 The experience uses WebGL and standard modern browser APIs. For best results, use a current version of Chrome, Edge, Firefox, or Safari and enable hardware acceleration.
 
+## Automated here.now Deployment
+
+This repository includes a GitHub Actions workflow at [.github/workflows/deploy-here-now.yml](/Users/aldoyh/Sites/RADIOBH/albums-gallery/.github/workflows/deploy-here-now.yml) that publishes to here.now whenever a GitHub deployment status becomes successful (and also supports manual runs).
+
+Required GitHub settings:
+
+- Repository secret: `HERENOW_API_KEY`
+- Repository variable: `HERENOW_SLUG` (optional; defaults to `frosty-island-wss6`)
+
 ## Privacy
 
 The page loads:
