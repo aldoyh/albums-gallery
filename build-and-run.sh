@@ -78,17 +78,23 @@ from pathlib import Path
 root = Path.cwd()
 dist = root / "dist"
 
-required_files = [
-    root / "3D_Podcasts_Gallery.html",
+gallery_file = root / "3D_Podcasts_Gallery.html"
+manifest_file = root / "radio_bahrain_thumbs_manifest.json"
+asset_files = [
     root / "radio-bh-logo-round-corners.png",
-    root / "radio_bahrain_thumbs_manifest.json",
+    manifest_file,
+    root / "social-preview.png",
+    root / "favicon.ico",
+    root / "favicon-512.png",
+    root / "apple-touch-icon.png",
 ]
+required_files = [gallery_file, *asset_files]
 missing = [str(path.relative_to(root)) for path in required_files if not path.is_file()]
 if missing:
     raise SystemExit("Missing required gallery files:\n  " + "\n  ".join(missing))
 
 try:
-    manifest = json.loads(required_files[2].read_text(encoding="utf-8"))
+    manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
 except json.JSONDecodeError as error:
     raise SystemExit(f"Invalid thumbnail manifest: {error}")
 
@@ -110,10 +116,10 @@ if dist.exists():
     shutil.rmtree(dist)
 dist.mkdir()
 
-shutil.copy2(required_files[0], dist)
-shutil.copy2(required_files[0], dist / "index.html")
-shutil.copy2(required_files[1], dist)
-shutil.copy2(required_files[2], dist)
+shutil.copy2(gallery_file, dist)
+shutil.copy2(gallery_file, dist / "index.html")
+for asset_file in asset_files:
+    shutil.copy2(asset_file, dist)
 if (root / "radio_bahrain_thumbs.json").is_file():
     shutil.copy2(root / "radio_bahrain_thumbs.json", dist)
 shutil.copytree(thumbs_dir, dist / "thumbs")
