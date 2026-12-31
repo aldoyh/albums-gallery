@@ -42,13 +42,29 @@
     <!-- Subtle Floating UI Overlay -->
     <div class="fixed bottom-5 left-1/2 transform -translate-x-1/2 flex items-center gap-3 bg-black/50 backdrop-blur-md text-white px-5 py-2.5 rounded-full border border-white/15 shadow-2xl z-10 text-sm">
         <span class="hidden sm:inline text-white/75 mr-1">Drag to look &bull; WASD to walk &bull; Scroll to zoom</span>
-        <button id="btn-reset" class="hud-btn bg-white/10 px-3 py-1 rounded-full text-xs font-medium">Reset View</button>
+        <button id="btn-reset" class="hud-btn bg-white/10 px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap leading-tight inline-flex flex-col items-center">
+            <span class="whitespace-nowrap">إعادة ضبط العرض</span>
+            <span class="whitespace-nowrap text-[10px] text-white/85">Reset View</span>
+        </button>
+        <button id="btn-screensaver" class="hud-btn bg-white/10 px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap leading-tight inline-flex flex-col items-center">
+            <span class="whitespace-nowrap">بدء جولة العرض</span>
+            <span class="whitespace-nowrap text-[10px] text-white/85">Start Screensaver</span>
+        </button>
     </div>
 
     <!-- Loading Overlay -->
     <div id="loader" class="fixed inset-0 bg-[#1a1816] flex flex-col items-center justify-center text-white z-50 transition-opacity duration-700">
         <div class="w-10 h-10 border-2 border-amber-200/30 border-t-amber-200 rounded-full animate-spin mb-4"></div>
         <p class="text-sm tracking-widest uppercase text-amber-100/80">Constructing Gallery</p>
+        <div class="w-72 max-w-[85vw] mt-4">
+            <div class="h-1.5 rounded-full bg-white/15 overflow-hidden">
+                <div id="loader-progress-bar" class="h-full w-0 bg-amber-200 transition-all duration-300 ease-out"></div>
+            </div>
+            <div class="mt-2 flex items-center justify-between text-[11px] uppercase tracking-[0.12em] text-amber-100/70">
+                <span id="loader-progress-text">0%</span>
+                <span id="loader-eta-text">ETA --:--</span>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -56,6 +72,63 @@
         let scene, camera, renderer;
         let spotLights = [];
         let ambientLight, hemiLight;
+        const clickableArtworkMeshes = [];
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+        const clock = new THREE.Clock();
+        let screensaverEnabled = false;
+        let screensaverTime = 0;
+        const screensaverWaypoints = [
+            { pos: new THREE.Vector3(-5.3, 2.2, 4.8), target: new THREE.Vector3(-9.8, 2.5, 0) },
+            { pos: new THREE.Vector3(-5.3, 2.2, -4.8), target: new THREE.Vector3(-9.8, 2.5, 0) },
+            { pos: new THREE.Vector3(-1.5, 2.2, -5.3), target: new THREE.Vector3(0, 2.6, -9.8) },
+            { pos: new THREE.Vector3(3.2, 2.2, -5.3), target: new THREE.Vector3(9.8, 2.5, -1.5) },
+            { pos: new THREE.Vector3(5.3, 2.2, -0.5), target: new THREE.Vector3(9.8, 2.5, 0) },
+            { pos: new THREE.Vector3(5.3, 2.2, 4.8), target: new THREE.Vector3(9.8, 2.5, 0.8) },
+            { pos: new THREE.Vector3(1.0, 2.2, 5.3), target: new THREE.Vector3(0, 2.6, 9.8) },
+            { pos: new THREE.Vector3(-3.8, 2.2, 5.3), target: new THREE.Vector3(-9.8, 2.5, 1.8) }
+        ];
+
+        function stopScreensaver() {
+            if (!screensaverEnabled) return;
+            screensaverEnabled = false;
+            const btn = document.getElementById('btn-screensaver');
+            btn.innerHTML = '<span class="whitespace-nowrap">بدء جولة العرض</span><span class="whitespace-nowrap text-[10px] text-white/85">Start Screensaver</span>';
+        }
+
+        function toggleScreensaver() {
+            screensaverEnabled = !screensaverEnabled;
+            screensaverTime = 0;
+            const btn = document.getElementById('btn-screensaver');
+            btn.innerHTML = screensaverEnabled
+                ? '<span class="whitespace-nowrap">إيقاف جولة العرض</span><span class="whitespace-nowrap text-[10px] text-white/85">Stop Screensaver</span>'
+                : '<span class="whitespace-nowrap">بدء جولة العرض</span><span class="whitespace-nowrap text-[10px] text-white/85">Start Screensaver</span>';
+        }
+
+        function updateScreensaver(delta) {
+            screensaverTime += delta;
+            const segmentDuration = 8.5;
+            const loopDuration = screensaverWaypoints.length * segmentDuration;
+            const loopT = ((screensaverTime % loopDuration) + loopDuration) % loopDuration;
+
+            const segmentIndex = Math.floor(loopT / segmentDuration);
+            const nextIndex = (segmentIndex + 1) % screensaverWaypoints.length;
+            const t = (loopT % segmentDuration) / segmentDuration;
+            const eased = t * t * (3 - 2 * t);
+
+            const start = screensaverWaypoints[segmentIndex];
+            const end = screensaverWaypoints[nextIndex];
+            const pos = new THREE.Vector3().lerpVectors(start.pos, end.pos, eased);
+            const look = new THREE.Vector3().lerpVectors(start.target, end.target, eased);
+
+            camera.position.copy(pos);
+            camera.lookAt(look);
+            cameraState.targetYaw = camera.rotation.y;
+            cameraState.targetPitch = camera.rotation.x;
+            cameraState.fov = 52;
+            camera.fov += (cameraState.fov - camera.fov) * 0.08;
+            camera.updateProjectionMatrix();
+        }
 
         // Camera Orbit/Look state
         let isDragging = false;
@@ -71,6 +144,70 @@
             fov: 54
         };
         const keysPressed = {};
+        const totalGallerySlots = 56;
+
+        function formatEta(seconds) {
+            if (!Number.isFinite(seconds) || seconds < 0) return '--:--';
+            const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+            const s = Math.floor(seconds % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function setLoaderProgress(current, total, startTime) {
+            const clampedTotal = Math.max(total, 1);
+            const safeCurrent = Math.max(0, Math.min(current, clampedTotal));
+            const ratio = safeCurrent / clampedTotal;
+            const elapsedSeconds = (performance.now() - startTime) / 1000;
+            const remainingSeconds = safeCurrent > 0
+                ? (elapsedSeconds / safeCurrent) * (clampedTotal - safeCurrent)
+                : Infinity;
+
+            const progressBar = document.getElementById('loader-progress-bar');
+            const progressText = document.getElementById('loader-progress-text');
+            const etaText = document.getElementById('loader-eta-text');
+
+            progressBar.style.width = `${Math.round(ratio * 100)}%`;
+            progressText.textContent = `${Math.round(ratio * 100)}%`;
+            etaText.textContent = `ETA ${formatEta(remainingSeconds)}`;
+        }
+
+        async function loadGalleryManifest() {
+            try {
+                const response = await fetch('radio_bahrain_thumbs_manifest.json', { cache: 'no-store' });
+                if (!response.ok) throw new Error(`Manifest request failed: ${response.status}`);
+                const manifest = await response.json();
+                if (!Array.isArray(manifest) || manifest.length === 0) throw new Error('Empty manifest');
+
+                const normalized = manifest
+                    .filter(item => typeof item?.file === 'string' && item.file.length > 0)
+                    .map((item, index) => {
+                        const parsedYear = Number.isFinite(Number(item.year)) ? Number(item.year) : null;
+                        return {
+                            url: item.file,
+                            title: item.title || `Artwork ${index + 1}`,
+                            year: parsedYear,
+                            showUrl: typeof item.showUrl === 'string' ? item.showUrl : null
+                        };
+                    });
+
+                normalized.sort((a, b) => {
+                    if (a.year === b.year) return a.title.localeCompare(b.title);
+                    if (a.year === null) return 1;
+                    if (b.year === null) return -1;
+                    return b.year - a.year;
+                });
+
+                return normalized;
+            } catch (error) {
+                console.warn('Using fallback gallery list:', error);
+                return Array.from({ length: 53 }, (_, i) => ({
+                    url: `thumbs/${i}.jpg`,
+                    title: `Artwork ${i + 1}`,
+                    year: null,
+                    showUrl: null
+                }));
+            }
+        }
 
         /**
          * Procedural Wood Floor Texture Generator (Diffuse + Bump + Roughness)
@@ -283,20 +420,59 @@
             return new THREE.CanvasTexture(canvas);
         }
 
+        function createYearPlacardTexture(label) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#ece6dd';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = '#c9beb0';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
+
+            ctx.fillStyle = '#3a3129';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = '600 58px Inter, sans-serif';
+            ctx.fillText(label, canvas.width / 2, canvas.height / 2);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            return texture;
+        }
+
+        function addYearPlacard(group, pos, rotY, year) {
+            const placardMat = new THREE.MeshPhysicalMaterial({
+                map: createYearPlacardTexture(year ? `${year}` : 'Archive'),
+                roughness: 0.6,
+                metalness: 0.04,
+                clearcoat: 0.12
+            });
+            const placard = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.42), placardMat);
+            placard.position.set(pos[0], pos[1], pos[2]);
+            placard.rotation.y = rotY;
+            group.add(placard);
+        }
+
         /**
          * Helper to create a framed artwork and its museum wall plaque
          */
         function addArtwork(group, config) {
-            const { pos, rotY, width, height, url, title } = config;
+            const { pos, rotY, width, height, url, title, showUrl } = config;
             const artGroup = new THREE.Group();
             artGroup.position.set(pos[0], pos[1], pos[2]);
             artGroup.rotation.y = rotY;
 
             // Black aluminum gallery frame
-            const frameMat = new THREE.MeshStandardMaterial({
-                color: 0x181818,
-                roughness: 0.38,
-                metalness: 0.35
+            const frameMat = new THREE.MeshPhysicalMaterial({
+                color: 0x1b1b1b,
+                roughness: 0.24,
+                metalness: 0.58,
+                clearcoat: 0.34,
+                clearcoatRoughness: 0.22
             });
             const frameDepth = 0.08;
             const frameMesh = new THREE.Mesh(
@@ -310,8 +486,8 @@
             // Load External Image Texture with CORS enabled and fallback canvas
             const artMat = new THREE.MeshStandardMaterial({
                 color: 0x2a2a2a,
-                roughness: 0.45,
-                metalness: 0.05
+                roughness: 0.68,
+                metalness: 0.02
             });
             const artMesh = new THREE.Mesh(
                 new THREE.PlaneGeometry(width, height),
@@ -319,6 +495,27 @@
             );
             artMesh.position.z = frameDepth / 2 + 0.005;
             artGroup.add(artMesh);
+            artMesh.userData.showUrl = showUrl;
+            clickableArtworkMeshes.push(artMesh);
+
+            const glass = new THREE.Mesh(
+                new THREE.PlaneGeometry(width, height),
+                new THREE.MeshPhysicalMaterial({
+                    color: 0xffffff,
+                    roughness: 0.05,
+                    metalness: 0,
+                    clearcoat: 1,
+                    clearcoatRoughness: 0.03,
+                    transmission: 0.1,
+                    transparent: true,
+                    opacity: 0.2,
+                    ior: 1.45
+                })
+            );
+            glass.position.z = frameDepth / 2 + 0.014;
+            artGroup.add(glass);
+            glass.userData.showUrl = showUrl;
+            clickableArtworkMeshes.push(glass);
 
             const loader = new THREE.TextureLoader();
             loader.setCrossOrigin('anonymous');
@@ -339,7 +536,12 @@
             );
 
             // Small Museum Wall Plaque beneath artwork
-            const plaqueMat = new THREE.MeshStandardMaterial({ color: 0xeae5dc, roughness: 0.65 });
+            const plaqueMat = new THREE.MeshPhysicalMaterial({
+                color: 0xdbd1c2,
+                roughness: 0.52,
+                metalness: 0.08,
+                clearcoat: 0.18
+            });
             const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.015), plaqueMat);
             plaque.position.set(0, -height / 2 - 0.18, 0.01);
             artGroup.add(plaque);
@@ -476,8 +678,11 @@
         /**
          * Initialize Three.js Scene
          */
-        function init() {
+        async function init() {
             const container = document.getElementById('canvas-container');
+            const loaderStartTime = performance.now();
+            setLoaderProgress(0, totalGallerySlots, loaderStartTime);
+            clickableArtworkMeshes.length = 0;
 
             scene = new THREE.Scene();
             scene.background = new THREE.Color(0x1e1c1a);
@@ -507,13 +712,15 @@
 
             // 1. Polished Hardwood Floor
             const floorTextures = createWoodFloorTextures();
-            const floorMat = new THREE.MeshStandardMaterial({
+            const floorMat = new THREE.MeshPhysicalMaterial({
                 map: floorTextures.map,
                 roughnessMap: floorTextures.roughnessMap,
                 bumpMap: floorTextures.bumpMap,
                 bumpScale: 0.015,
-                roughness: 0.26,
-                metalness: 0.08
+                roughness: 0.24,
+                metalness: 0.09,
+                clearcoat: 0.32,
+                clearcoatRoughness: 0.38
             });
             const floor = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), floorMat);
             floor.rotation.x = -Math.PI / 2;
@@ -522,12 +729,13 @@
 
             // 2. Matte Plaster Walls with subtle bump mapping
             const wallTextures = createPlasterTextures('#e4ded4', 12);
-            const wallMat = new THREE.MeshStandardMaterial({
+            const wallMat = new THREE.MeshPhysicalMaterial({
                 map: wallTextures.map,
                 bumpMap: wallTextures.bumpMap,
                 bumpScale: 0.012,
-                roughness: 0.92,
-                metalness: 0.02
+                roughness: 0.86,
+                metalness: 0.01,
+                clearcoat: 0.04
             });
 
             const backWall = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomH), wallMat);
@@ -555,11 +763,12 @@
 
             // 3. Textured Ceiling
             const ceilingTextures = createPlasterTextures('#cfc8bd', 18);
-            const ceilingMat = new THREE.MeshStandardMaterial({
+            const ceilingMat = new THREE.MeshPhysicalMaterial({
                 map: ceilingTextures.map,
                 bumpMap: ceilingTextures.bumpMap,
                 bumpScale: 0.015,
-                roughness: 0.96
+                roughness: 0.92,
+                clearcoat: 0.02
             });
             const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), ceilingMat);
             ceiling.rotation.x = Math.PI / 2;
@@ -567,7 +776,12 @@
             scene.add(ceiling);
 
             // 4. Baseboards along bottom of all four walls
-            const baseboardMat = new THREE.MeshStandardMaterial({ color: 0xded8ce, roughness: 0.6 });
+            const baseboardMat = new THREE.MeshPhysicalMaterial({
+                color: 0xded8ce,
+                roughness: 0.46,
+                metalness: 0.03,
+                clearcoat: 0.14
+            });
             const bbBack = new THREE.Mesh(new THREE.BoxGeometry(roomW, 0.22, 0.06), baseboardMat);
             bbBack.position.set(0, 0.11, -roomD / 2 + 0.03);
             scene.add(bbBack);
@@ -585,70 +799,17 @@
             scene.add(bbRight);
 
             // 5. Recessed Architectural Archway on the Far-Left Edge
-            const pillarMat = new THREE.MeshStandardMaterial({
+            const pillarMat = new THREE.MeshPhysicalMaterial({
                 map: wallTextures.map,
                 bumpMap: wallTextures.bumpMap,
                 bumpScale: 0.012,
-                roughness: 0.92,
-                metalness: 0.02
+                roughness: 0.86,
+                metalness: 0.01,
+                clearcoat: 0.04
             });
 
-            // --- Populate Framed Artworks (All 53 Images Across 4 Walls, 2 Rows per Wall) ---
-            const galleryUrls = [
-                'thumbs/0.jpg',
-                'thumbs/1.jpg',
-                'thumbs/2.jpg',
-                'thumbs/3.jpg',
-                'thumbs/4.jpg',
-                'thumbs/5.jpg',
-                'thumbs/6.jpg',
-                'thumbs/7.jpg',
-                'thumbs/8.jpg',
-                'thumbs/9.jpg',
-                'thumbs/10.jpg',
-                'thumbs/11.jpg',
-                'thumbs/12.jpg',
-                'thumbs/13.jpg',
-                'thumbs/14.jpg',
-                'thumbs/15.jpg',
-                'thumbs/16.jpg',
-                'thumbs/17.jpg',
-                'thumbs/18.jpg',
-                'thumbs/19.jpg',
-                'thumbs/20.jpg',
-                'thumbs/21.jpg',
-                'thumbs/22.jpg',
-                'thumbs/23.jpg',
-                'thumbs/24.jpg',
-                'thumbs/25.jpg',
-                'thumbs/26.jpg',
-                'thumbs/27.jpg',
-                'thumbs/28.jpg',
-                'thumbs/29.jpg',
-                'thumbs/30.jpg',
-                'thumbs/31.jpg',
-                'thumbs/32.jpg',
-                'thumbs/33.jpg',
-                'thumbs/34.jpg',
-                'thumbs/35.jpg',
-                'thumbs/36.jpg',
-                'thumbs/37.jpg',
-                'thumbs/38.jpg',
-                'thumbs/39.jpg',
-                'thumbs/40.jpg',
-                'thumbs/41.jpg',
-                'thumbs/42.jpg',
-                'thumbs/43.jpg',
-                'thumbs/44.jpg',
-                'thumbs/45.jpg',
-                'thumbs/46.jpg',
-                'thumbs/47.jpg',
-                'thumbs/48.jpg',
-                'thumbs/49.jpg',
-                'thumbs/50.jpg',
-                'thumbs/51.jpg',
-                'thumbs/52.jpg'
-            ];
+            // --- Populate Framed Artworks (Grouped by year) ---
+            const galleryItems = await loadGalleryManifest();
 
             const artGroup = new THREE.Group();
             const walls = [
@@ -658,49 +819,50 @@
                 { name: 'left',  rotY: Math.PI/2,   fixedX: -11.95, zs: [10.5, 7.0, 3.5, 0, -3.5, -7.0, -10.5] }
             ];
             const rowsY = [3.65, 1.8];
-            let urlIndex = 0;
+            let itemIndex = 0;
+            let lastYearLabel = null;
+            const yearPlacards = new THREE.Group();
 
             walls.forEach(wall => {
                 rowsY.forEach(y => {
                     const positions = wall.xs || wall.zs;
                     positions.forEach(coord => {
-                        if (urlIndex >= galleryUrls.length) return;
+                        if (itemIndex >= galleryItems.length) return;
+                        const item = galleryItems[itemIndex];
                         const pos = wall.xs ? [coord, y, wall.fixedZ] : [wall.fixedX, y, coord];
+                        const yearLabel = item.year ?? 'Archive';
+                        if (yearLabel !== lastYearLabel) {
+                            const placardPos = wall.xs
+                                ? [coord, y + 1.03, wall.fixedZ + (wall.fixedZ < 0 ? 0.05 : -0.05)]
+                                : [wall.fixedX + (wall.fixedX < 0 ? 0.05 : -0.05), y + 1.03, coord];
+                            addYearPlacard(yearPlacards, placardPos, wall.rotY, item.year);
+                            lastYearLabel = yearLabel;
+                        }
+
                         addArtwork(artGroup, {
                             pos,
                             rotY: wall.rotY,
                             width: 2.3,
                             height: 1.3,
-                            url: galleryUrls[urlIndex],
-                            title: `Artwork ${urlIndex + 1}`
+                            url: item.url,
+                            title: item.title,
+                            showUrl: item.showUrl
                         });
-                        urlIndex++;
+                        itemIndex++;
+                        setLoaderProgress(itemIndex, totalGallerySlots, loaderStartTime);
                     });
                 });
             });
 
             scene.add(artGroup);
+            scene.add(yearPlacards);
+            setLoaderProgress(totalGallerySlots, totalGallerySlots, loaderStartTime);
 
             // Radio Bahrain logo: one on the ground (almost filling the floor), white only, 50% opacity
             const logoLoader = new THREE.TextureLoader();
-            logoLoader.load('radio-bh-logo-round-corners.png', img => {
-                // Convert to a white-only version (RGB = 255, keep alpha)
-                const canvas = document.createElement('canvas');
-                canvas.width = img.width;
-                canvas.height = img.height;
-                const ctx = canvas.getContext('2d');
-                ctx.drawImage(img, 0, 0);
-                const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                const data = imgData.data;
-                for (let i = 0; i < data.length; i += 4) {
-                    data[i] = 255;
-                    data[i + 1] = 255;
-                    data[i + 2] = 255;
-                }
-                ctx.putImageData(imgData, 0, 0);
-                const tex = new THREE.CanvasTexture(canvas);
+            logoLoader.load('radio-bh-logo-round-corners.png', texture => {
                 const logoGeo = new THREE.PlaneGeometry(roomW * 0.95, roomD * 0.95);
-                const logoMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.5, side: THREE.DoubleSide });
+                const logoMat = new THREE.MeshBasicMaterial({ map: texture, transparent: true, opacity: 0.32, side: THREE.DoubleSide });
                 const floorLogo = new THREE.Mesh(logoGeo, logoMat);
                 floorLogo.rotation.x = -Math.PI / 2;
                 floorLogo.position.set(0, 0.01, 0);
@@ -719,7 +881,19 @@
                     const moved = Math.hypot(e.clientX - mouseDownPos.x, e.clientY - mouseDownPos.y);
                     if (moved > 5) return;
                 }
-                window.open('https://www.youtube.com/@Radio-Bahrain', '_blank');
+                const rect = renderer.domElement.getBoundingClientRect();
+                pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+                pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+                raycaster.setFromCamera(pointer, camera);
+
+                const hits = raycaster.intersectObjects(clickableArtworkMeshes, false);
+                const showUrl = hits[0]?.object?.userData?.showUrl;
+                if (typeof showUrl === 'string' && showUrl.length > 0) {
+                    window.open(showUrl, '_blank', 'noopener');
+                    return;
+                }
+
+                window.open('https://www.youtube.com/@Radio-Bahrain', '_blank', 'noopener');
             });
             window.addEventListener('resize', onWindowResize);
 
@@ -736,6 +910,7 @@
          */
         function setupControls(container) {
             const onStart = (x, y) => {
+                stopScreensaver();
                 isDragging = true;
                 mouseDownPos = { x, y };
                 previousMousePosition = { x, y };
@@ -764,6 +939,7 @@
 
             // Scroll Zoom (FOV adjustment)
             container.addEventListener('wheel', e => {
+                stopScreensaver();
                 e.preventDefault();
                 cameraState.fov = Math.max(30, Math.min(72, cameraState.fov + e.deltaY * 0.03));
                 camera.fov = cameraState.fov;
@@ -772,6 +948,7 @@
 
             // UI Buttons
             document.getElementById('btn-reset').addEventListener('click', () => {
+                stopScreensaver();
                 cameraState.pos.set(-4.2, 2.05, 5.4);
                 camera.position.copy(cameraState.pos);
                 cameraState.targetYaw = -0.42;
@@ -780,9 +957,17 @@
                 camera.fov = 54;
                 camera.updateProjectionMatrix();
             });
+            document.getElementById('btn-screensaver').addEventListener('click', () => {
+                toggleScreensaver();
+            });
 
             // Keyboard movement (WASD / Arrow keys)
-            window.addEventListener('keydown', e => { keysPressed[e.key.toLowerCase()] = true; });
+            window.addEventListener('keydown', e => {
+                keysPressed[e.key.toLowerCase()] = true;
+                if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(e.key.toLowerCase())) {
+                    stopScreensaver();
+                }
+            });
             window.addEventListener('keyup', e => { keysPressed[e.key.toLowerCase()] = false; });
         }
 
@@ -797,6 +982,13 @@
          */
         function animate() {
             requestAnimationFrame(animate);
+            const delta = clock.getDelta();
+
+            if (screensaverEnabled) {
+                updateScreensaver(delta);
+                renderer.render(scene, camera);
+                return;
+            }
 
             // Smooth camera damping
             cameraState.yaw += (cameraState.targetYaw - cameraState.yaw) * 0.08;
@@ -823,8 +1015,8 @@
             renderer.render(scene, camera);
         }
 
-        window.onload = function () {
-            init();
+        window.onload = async function () {
+            await init();
             animate();
         };
     </script>

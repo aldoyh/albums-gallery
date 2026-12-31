@@ -15,13 +15,15 @@ An interactive Three.js gallery that presents Radio Bahrain podcast and playlist
 ## Features
 
 - 53 local podcast and playlist thumbnails displayed across two rows on four walls
+- Artwork automatically grouped by release year in the gallery layout
 - Procedurally generated hardwood floor, plaster walls, and ceiling textures
+- Improved physically based materials for frames, artwork glass, floor varnish, and wall finishes
 - Soft ambient and spotlight lighting with Three.js shadow rendering
 - Solid-oak bench and a subtle Radio Bahrain logo on the floor
 - Drag-to-look mouse and touch controls
 - WASD and arrow-key walking with camera bounds
 - Scroll-wheel zoom and a one-click reset control
-- Loading and fallback artwork states
+- Loading overlay with progress bar and ETA, plus fallback artwork states
 - Responsive canvas and HiDPI rendering
 
 ## Requirements
@@ -58,8 +60,9 @@ http://localhost:8080/3D_Podcasts_Gallery.html
 | Mouse wheel | Adjust zoom |
 | Touch drag | Look around on touch devices |
 | Reset View | Restore the starting camera position |
+| Start/Stop Screensaver | Toggle an infinite slow auto-tour around the gallery |
 
-Clicking the gallery opens the [Radio Bahrain YouTube channel](https://www.youtube.com/@Radio-Bahrain) in a new tab.
+Clicking any artwork opens its designated show (video/playlist) in a new tab. Clicking empty space falls back to the [Radio Bahrain YouTube channel](https://www.youtube.com/@Radio-Bahrain).
 
 ## Project Files
 
@@ -68,7 +71,8 @@ Clicking the gallery opens the [Radio Bahrain YouTube channel](https://www.youtu
 ├── 3D_Podcasts_Gallery.html       # Gallery scene, UI, and interaction logic
 ├── radio-bh-logo-round-corners.png
 ├── radio_bahrain_thumbs.json       # Exported YouTube thumbnail URLs
-├── update_thumbs.sh                # Refreshes the thumbnail URL data
+├── radio_bahrain_thumbs_manifest.json # Thumbnail metadata (file, title, year)
+├── update_thumbs.sh                # Refreshes thumbnail data with progress + ETA
 ├── thumbs/                         # 53 local gallery images (0.jpg–52.jpg)
 ├── screenshot-20261230235549.png
 └── screenshot-20261230235622.png
@@ -76,7 +80,7 @@ Clicking the gallery opens the [Radio Bahrain YouTube channel](https://www.youtu
 
 ## Refresh Thumbnail Data
 
-The included shell script retrieves playlist and video thumbnail metadata for the Radio Bahrain YouTube channel.
+The included shell script retrieves playlist/video thumbnail metadata, writes a year-aware manifest, and updates local files in `thumbs/` while showing progress and ETA.
 
 ```bash
 ./update_thumbs.sh
@@ -87,7 +91,7 @@ This script requires:
 - `yt-dlp`
 - `jq`
 
-The gallery itself uses the downloaded files from `thumbs/`, not `radio_bahrain_thumbs.json` directly.
+The gallery uses local files from `thumbs/` and year metadata from `radio_bahrain_thumbs_manifest.json`.
 
 ## Browser Compatibility
 
