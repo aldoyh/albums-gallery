@@ -1,0 +1,6 @@
+dist/
+.env
+.env.*
+.herenow/state.json
+.herenow/credentials
+.DS_Store

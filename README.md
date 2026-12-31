@@ -36,16 +36,25 @@
 
 ## تشغيل محلي
 
-من مجلد المشروع، ابدأ أي خادم ثابت محلي. على سبيل المثال:
+من مجلد المشروع، استخدم سكربت البناء وتشغيل المعرض:
 
 ```bash
-python3 -m http.server 8080
+./build-and-run.sh
 ```
 
-ثم افتح:
+يفحص السكربت ملفات المعرض ويجهز حزمة نظيفة في `dist/`، ثم يشغل خادمًا محليًا ويفتح الصفحة تلقائيًا.
 
 ```text
 http://localhost:8080/3D_Podcasts_Gallery.html
+```
+
+لتغيير المنفذ أو منع فتح المتصفح أو تحديث الصور المصغرة قبل البناء:
+
+```bash
+./build-and-run.sh --port 8081
+./build-and-run.sh --no-open
+./build-and-run.sh --refresh
+./build-and-run.sh --build-only
 ```
 
 ##

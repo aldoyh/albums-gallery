@@ -1,6 +1,9 @@
 name: Deploy to here.now
 
 on:
+  push:
+    branches:
+      - main
   deployment_status:
   workflow_dispatch:
 
@@ -39,9 +42,15 @@ jobs:
 
           echo "HERENOW_SLUG=${HERENOW_SLUG}" >> "$GITHUB_ENV"
 
+      - name: Build gallery
+        run: ./build-and-run.sh --build-only
+
+      - name: Install here.now publisher
+        run: npx --yes skills add heredotnow/skill --skill here-now -g -y --no-gitignore
+
       - name: Publish to here.now
         run: |
-          npx --yes here-now@latest deploy . \
+          "$HOME/.agents/skills/here-now/scripts/publish.sh" dist \
             --slug "${HERENOW_SLUG}" \
             --api-key "${HERENOW_API_KEY}" \
             --client github-actions
