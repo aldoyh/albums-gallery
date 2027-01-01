@@ -89,6 +89,7 @@
         let scene, camera, renderer;
         let spotLights = [];
         let ambientLight, hemiLight;
+        let keyLight, bounceLight;
         const clickableArtworkMeshes = [];
         const raycaster = new THREE.Raycaster();
         const pointer = new THREE.Vector2();
@@ -638,13 +639,17 @@
                 trackGroup.add(fixture);
 
                 // Actual Three.js SpotLight creating realistic gallery wall cones
-                const spot = new THREE.SpotLight(0xfff1dc, spec.int, 22, Math.PI / 3.4, 0.72, 1.2);
+                const spot = new THREE.SpotLight(0xfff1dc, spec.int + 0.35, 22, Math.PI / 4.2, 0.6, 2);
                 spot.position.set(...spec.from);
                 spot.target.position.set(...spec.to);
                 spot.castShadow = true;
                 spot.shadow.mapSize.width = 1024;
                 spot.shadow.mapSize.height = 1024;
                 spot.shadow.bias = -0.0005;
+                spot.shadow.normalBias = 0.02;
+                spot.shadow.radius = 1.4;
+                spot.shadow.camera.near = 0.5;
+                spot.shadow.camera.far = 24;
 
                 scene.add(spot);
                 scene.add(spot.target);
@@ -692,6 +697,92 @@
             scene.add(benchGroup);
         }
 
+        function createPottedPlant(scale = 1, leafColor = 0x3f7148) {
+            const plant = new THREE.Group();
+
+            const potMat = new THREE.MeshPhysicalMaterial({
+                color: 0x8d6644,
+                roughness: 0.72,
+                metalness: 0.04,
+                clearcoat: 0.08
+            });
+            const soilMat = new THREE.MeshStandardMaterial({
+                color: 0x3f3227,
+                roughness: 0.95,
+                metalness: 0
+            });
+            const trunkMat = new THREE.MeshStandardMaterial({
+                color: 0x6f5136,
+                roughness: 0.82,
+                metalness: 0.02
+            });
+            const leafMat = new THREE.MeshPhysicalMaterial({
+                color: leafColor,
+                roughness: 0.62,
+                metalness: 0.02,
+                clearcoat: 0.22,
+                clearcoatRoughness: 0.45
+            });
+
+            const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.26, 0.56, 20), potMat);
+            pot.position.y = 0.28;
+            pot.castShadow = true;
+            pot.receiveShadow = true;
+            plant.add(pot);
+
+            const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.05, 16), soilMat);
+            soil.position.y = 0.53;
+            soil.receiveShadow = true;
+            plant.add(soil);
+
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.85, 10), trunkMat);
+            trunk.position.y = 0.93;
+            trunk.castShadow = true;
+            plant.add(trunk);
+
+            const leafGeo = new THREE.SphereGeometry(0.28, 14, 12);
+            const leafSpecs = [
+                { p: [0, 1.42, 0], s: [1.05, 1.38, 0.86] },
+                { p: [0.2, 1.28, 0.1], s: [0.82, 1.18, 0.78] },
+                { p: [-0.19, 1.2, 0.12], s: [0.88, 1.15, 0.74] },
+                { p: [0.12, 1.16, -0.2], s: [0.8, 1.08, 0.72] },
+                { p: [-0.12, 1.1, -0.19], s: [0.78, 1.05, 0.72] },
+                { p: [0.03, 1.02, 0.26], s: [0.74, 0.96, 0.68] }
+            ];
+
+            leafSpecs.forEach(spec => {
+                const leaf = new THREE.Mesh(leafGeo, leafMat);
+                leaf.position.set(spec.p[0], spec.p[1], spec.p[2]);
+                leaf.scale.set(spec.s[0], spec.s[1], spec.s[2]);
+                leaf.castShadow = true;
+                leaf.receiveShadow = true;
+                plant.add(leaf);
+            });
+
+            plant.scale.setScalar(scale);
+            return plant;
+        }
+
+        function addDecorPlants() {
+            const plantGroup = new THREE.Group();
+            const placements = [
+                { pos: [-10.3, 0, -10.1], scale: 1.2, color: 0x3e6e47, rot: 0.35 },
+                { pos: [10.3, 0, -10.1], scale: 1.12, color: 0x4b7f55, rot: -0.4 },
+                { pos: [-10.3, 0, 10.1], scale: 1.1, color: 0x3f734a, rot: 0.72 },
+                { pos: [10.3, 0, 10.1], scale: 1.22, color: 0x44784e, rot: -0.7 },
+                { pos: [3.9, 0, 2.9], scale: 0.98, color: 0x578860, rot: 0.2 }
+            ];
+
+            placements.forEach(item => {
+                const plant = createPottedPlant(item.scale, item.color);
+                plant.position.set(item.pos[0], item.pos[1], item.pos[2]);
+                plant.rotation.y = item.rot;
+                plantGroup.add(plant);
+            });
+
+            scene.add(plantGroup);
+        }
+
         /**
          * Initialize Three.js Scene
          */
@@ -713,22 +804,38 @@
             renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
             renderer.shadowMap.enabled = true;
             renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.outputEncoding = THREE.sRGBEncoding;
             renderer.toneMapping = THREE.ACESFilmicToneMapping;
-            renderer.toneMappingExposure = 1.12;
+            renderer.toneMappingExposure = 1.06;
             container.appendChild(renderer.domElement);
 
+            const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+
             // Base Ambient & Hemisphere Fill Lights
-            hemiLight = new THREE.HemisphereLight(0xf6eee0, 0x6e523a, 0.42);
+            hemiLight = new THREE.HemisphereLight(0xf7efe2, 0x6e523a, 0.38);
             scene.add(hemiLight);
 
-            ambientLight = new THREE.AmbientLight(0xffffff, 0.22);
+            ambientLight = new THREE.AmbientLight(0xffffff, 0.16);
             scene.add(ambientLight);
+
+            keyLight = new THREE.DirectionalLight(0xfff5e8, 0.34);
+            keyLight.position.set(-4.2, 6.9, -1.7);
+            keyLight.target.position.set(0, 2.2, 0);
+            scene.add(keyLight);
+            scene.add(keyLight.target);
+
+            bounceLight = new THREE.PointLight(0xffe4c3, 0.28, 16, 2);
+            bounceLight.position.set(0, 1.35, 0);
+            scene.add(bounceLight);
 
             // --- Room Architecture (18m x 18m x 7.4m high) ---
             const roomW = 24, roomD = 24, roomH = 7.4;
 
             // 1. Polished Hardwood Floor
             const floorTextures = createWoodFloorTextures();
+            floorTextures.map.anisotropy = maxAnisotropy;
+            floorTextures.roughnessMap.anisotropy = maxAnisotropy;
+            floorTextures.bumpMap.anisotropy = maxAnisotropy;
             const floorMat = new THREE.MeshPhysicalMaterial({
                 map: floorTextures.map,
                 roughnessMap: floorTextures.roughnessMap,
@@ -746,6 +853,8 @@
 
             // 2. Matte Plaster Walls with subtle bump mapping
             const wallTextures = createPlasterTextures('#e4ded4', 12);
+            wallTextures.map.anisotropy = maxAnisotropy;
+            wallTextures.bumpMap.anisotropy = maxAnisotropy;
             const wallMat = new THREE.MeshPhysicalMaterial({
                 map: wallTextures.map,
                 bumpMap: wallTextures.bumpMap,
@@ -780,6 +889,8 @@
 
             // 3. Textured Ceiling
             const ceilingTextures = createPlasterTextures('#cfc8bd', 18);
+            ceilingTextures.map.anisotropy = maxAnisotropy;
+            ceilingTextures.bumpMap.anisotropy = maxAnisotropy;
             const ceilingMat = new THREE.MeshPhysicalMaterial({
                 map: ceilingTextures.map,
                 bumpMap: ceilingTextures.bumpMap,
@@ -889,6 +1000,7 @@
             // Build Lights & Furniture
             buildTrackLighting();
             buildBench();
+            addDecorPlants();
 
             // Event Listeners
             setupControls(container);

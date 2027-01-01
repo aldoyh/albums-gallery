@@ -18,7 +18,8 @@ An interactive Three.js gallery that presents Radio Bahrain podcast and playlist
 - Artwork automatically grouped by release year in the gallery layout
 - Procedurally generated hardwood floor, plaster walls, and ceiling textures
 - Improved physically based materials for frames, artwork glass, floor varnish, and wall finishes
-- Soft ambient and spotlight lighting with Three.js shadow rendering
+- Enhanced room realism with refined light balance, color output, and shadow tuning
+- Decorative potted plants to add natural gallery detail
 - Solid-oak bench and a subtle Radio Bahrain logo on the floor
 - Drag-to-look mouse and touch controls
 - WASD and arrow-key walking with camera bounds
