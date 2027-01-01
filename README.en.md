@@ -12,6 +12,10 @@ An interactive Three.js gallery that presents Radio Bahrain podcast and playlist
 
 ![Radio Bahrain 3D Gallery alternate view](screenshot-20261230235622.png)
 
+### Realism refresh (indoor plants + tiny captions)
+
+![Radio Bahrain 3D Gallery realism refresh](screenshot-20270101124600.png)
+
 ## Features
 
 - 53 local podcast and playlist thumbnails displayed across two rows on four walls
@@ -19,8 +23,10 @@ An interactive Three.js gallery that presents Radio Bahrain podcast and playlist
 - Procedurally generated hardwood floor, plaster walls, and ceiling textures
 - Improved physically based materials for frames, artwork glass, floor varnish, and wall finishes
 - Enhanced room realism with refined light balance, color output, and shadow tuning
-- Decorative potted plants to add natural gallery detail
+- Realistic indoor plants (areca + snake-plant style) with textured leaves and soft shadows
 - Solid-oak bench and a subtle Radio Bahrain logo on the floor
+- Tiny Tajawal labels under each artwork with playlist summary text
+- Per-artwork links validated and opened directly from the artwork/caption/frame click target
 - Drag-to-look mouse and touch controls
 - WASD and arrow-key walking with camera bounds
 - Scroll-wheel zoom and a one-click reset control
