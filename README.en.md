@@ -72,8 +72,8 @@ Clicking any artwork opens its designated show (video/playlist) in a new tab. Cl
 ├── 3D_Podcasts_Gallery.html       # Gallery scene, UI, and interaction logic
 ├── radio-bh-logo-round-corners.png
 ├── radio_bahrain_thumbs.json       # Exported YouTube thumbnail URLs
-├── radio_bahrain_thumbs_manifest.json # Thumbnail metadata (file, title, year)
-├── update_thumbs.sh                # Refreshes thumbnail data with progress + ETA
+├── radio_bahrain_thumbs_manifest.json # Thumbnail metadata (file, title, year, showUrl, description, summary)
+├── update.sh                       # Refreshes thumbnails + validates links + builds summaries
 ├── thumbs/                         # 53 local gallery images (0.jpg–52.jpg)
 ├── screenshot-20261230235549.png
 └── screenshot-20261230235622.png
@@ -81,10 +81,10 @@ Clicking any artwork opens its designated show (video/playlist) in a new tab. Cl
 
 ## Refresh Thumbnail Data
 
-The included shell script retrieves playlist/video thumbnail metadata, writes a year-aware manifest, and updates local files in `thumbs/` while showing progress and ETA.
+The included shell script retrieves playlist/video thumbnail metadata, validates playlist links, generates concise descriptions/summaries, and updates local files in `thumbs/` while showing progress and ETA.
 
 ```bash
-./update_thumbs.sh
+./update.sh
 ```
 
 This script requires:

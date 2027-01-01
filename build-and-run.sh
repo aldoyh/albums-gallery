@@ -67,7 +67,7 @@ for cmd in python3 curl; do
 done
 
 if [[ "${REFRESH_THUMBNAILS}" -eq 1 ]]; then
-  ./update_thumbs.sh
+  ./update.sh
 fi
 
 python3 - <<'PY'

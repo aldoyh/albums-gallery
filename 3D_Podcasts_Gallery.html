@@ -18,6 +18,9 @@
     <meta name="twitter:title" content="Radio Bahrain 3D Gallery">
     <meta name="twitter:description" content="Explore Radio Bahrain podcasts and playlists in an interactive 3D virtual gallery.">
     <meta name="twitter:image" content="https://gallery.radiobh.here.now/social-preview.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700&display=swap" rel="stylesheet">
     <link rel="icon" href="favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="512x512" href="favicon-512.png">
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
@@ -30,7 +33,7 @@
             height: 100%;
             overflow: hidden;
             background-color: #111;
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-family: 'Tajawal', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
         }
         #canvas-container {
             width: 100%;
@@ -163,6 +166,77 @@
         };
         const keysPressed = {};
         const totalGallerySlots = 56;
+        const canvasFontFamily = "'Tajawal', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
+
+        function normalizeText(value, maxLength = 140) {
+            if (typeof value !== 'string') return '';
+            const compact = value.replace(/\s+/g, ' ').trim();
+            if (!compact) return '';
+            return compact.length > maxLength ? `${compact.slice(0, maxLength - 1)}…` : compact;
+        }
+
+        function inferSummaryFromTitle(title) {
+            const safeTitle = `${title || ''}`.toLowerCase();
+            if (safeTitle.includes('بودكاست') || safeTitle.includes('podcast')) {
+                return 'سلسلة حوارات وحلقات معرفية منوعة من إذاعة البحرين.';
+            }
+            if (
+                safeTitle.includes('ليغ') ||
+                safeTitle.includes('الدوري') ||
+                safeTitle.includes('مونديال') ||
+                safeTitle.includes('فورملا') ||
+                safeTitle.includes('⚽')
+            ) {
+                return 'تغطية رياضية وتحليلات للمنافسات المحلية والدولية.';
+            }
+            if (safeTitle.includes('مباشر') || safeTitle.includes('live')) {
+                return 'برنامج مباشر بتفاعل يومي وموضوعات من نبض المجتمع.';
+            }
+            if (
+                safeTitle.includes('جلسة') ||
+                safeTitle.includes('فنون') ||
+                safeTitle.includes('اسطوانة') ||
+                safeTitle.includes('فن')
+            ) {
+                return 'جلسات فنية وموسيقية مختارة من مكتبة راديو البحرين.';
+            }
+            if (safeTitle.includes('برامج خاصة')) {
+                return 'مختارات خاصة ومواسم نوعية من إنتاج راديو البحرين.';
+            }
+            return 'محتوى إذاعي متنوع يجمع بين الثقافة والترفيه والمعرفة.';
+        }
+
+        function sanitizeShowUrl(rawUrl) {
+            if (typeof rawUrl !== 'string' || rawUrl.trim().length === 0) return null;
+            try {
+                const url = new URL(rawUrl.trim());
+                if (!['https:', 'http:'].includes(url.protocol)) return null;
+                if (!url.hostname.includes('youtube.com') && !url.hostname.includes('youtu.be')) return null;
+                return url.toString();
+            } catch {
+                return null;
+            }
+        }
+
+        function deriveSummary(item, fallbackTitle) {
+            const fromSummary = normalizeText(item?.summary || item?.description, 160);
+            if (fromSummary) return fromSummary;
+            return inferSummaryFromTitle(fallbackTitle);
+        }
+
+        async function ensureCanvasFontsReady() {
+            if (!document.fonts?.load) return;
+            try {
+                await Promise.all([
+                    document.fonts.load('700 56px Tajawal'),
+                    document.fonts.load('500 30px Tajawal'),
+                    document.fonts.load('400 22px Tajawal'),
+                    document.fonts.load('400 18px Tajawal')
+                ]);
+            } catch (error) {
+                console.warn('Font preload skipped:', error);
+            }
+        }
 
         function formatEta(seconds) {
             if (!Number.isFinite(seconds) || seconds < 0) return '--:--';
@@ -200,11 +274,13 @@
                     .filter(item => typeof item?.file === 'string' && item.file.length > 0)
                     .map((item, index) => {
                         const parsedYear = Number.isFinite(Number(item.year)) ? Number(item.year) : null;
+                        const title = item.title || `Artwork ${index + 1}`;
                         return {
                             url: item.file,
-                            title: item.title || `Artwork ${index + 1}`,
+                            title,
                             year: parsedYear,
-                            showUrl: typeof item.showUrl === 'string' ? item.showUrl : null
+                            showUrl: sanitizeShowUrl(item.showUrl),
+                            summary: deriveSummary(item, title)
                         };
                     });
 
@@ -222,7 +298,8 @@
                     url: `thumbs/${i}.jpg`,
                     title: `Artwork ${i + 1}`,
                     year: null,
-                    showUrl: null
+                    showUrl: null,
+                    summary: 'محتوى إذاعي متنوع يجمع بين الثقافة والترفيه والمعرفة.'
                 }));
             }
         }
@@ -424,15 +501,15 @@
             // Text
             ctx.textAlign = 'center';
             ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
-            ctx.font = '600 54px Inter, sans-serif';
+            ctx.font = `600 54px ${canvasFontFamily}`;
             ctx.fillText(title, width / 2, height / 2 - 14);
 
             ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-            ctx.font = '300 28px Inter, sans-serif';
+            ctx.font = `300 28px ${canvasFontFamily}`;
             ctx.fillText(subtitle, width / 2, height / 2 + 38);
 
             ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-            ctx.font = '400 18px Inter, sans-serif';
+            ctx.font = `400 18px ${canvasFontFamily}`;
             ctx.fillText('PLACEHOLDER CANVAS  •  KINGDOM OF BAHRAIN', width / 2, height - 68);
 
             return new THREE.CanvasTexture(canvas);
@@ -454,7 +531,7 @@
             ctx.fillStyle = '#3a3129';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.font = '600 58px Inter, sans-serif';
+            ctx.font = `600 58px ${canvasFontFamily}`;
             ctx.fillText(label, canvas.width / 2, canvas.height / 2);
 
             const texture = new THREE.CanvasTexture(canvas);
@@ -475,11 +552,36 @@
             group.add(placard);
         }
 
+        function createArtworkCaptionTexture(summary) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 192;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = 'rgba(238, 232, 224, 0.96)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = '#c9bfb1';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
+
+            const text = normalizeText(summary, 180);
+            ctx.fillStyle = '#3a3129';
+            ctx.font = `500 44px ${canvasFontFamily}`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            return texture;
+        }
+
         /**
          * Helper to create a framed artwork and its museum wall plaque
          */
         function addArtwork(group, config) {
-            const { pos, rotY, width, height, url, title, showUrl } = config;
+            const { pos, rotY, width, height, url, title, showUrl, summary } = config;
             const artGroup = new THREE.Group();
             artGroup.position.set(pos[0], pos[1], pos[2]);
             artGroup.rotation.y = rotY;
@@ -499,6 +601,8 @@
             );
             frameMesh.castShadow = true;
             frameMesh.receiveShadow = true;
+            frameMesh.userData.showUrl = showUrl;
+            clickableArtworkMeshes.push(frameMesh);
             artGroup.add(frameMesh);
 
             // Load External Image Texture with CORS enabled and fallback canvas
@@ -553,16 +657,15 @@
                 }
             );
 
-            // Small Museum Wall Plaque beneath artwork
-            const plaqueMat = new THREE.MeshPhysicalMaterial({
-                color: 0xdbd1c2,
-                roughness: 0.52,
-                metalness: 0.08,
-                clearcoat: 0.18
+            const captionMat = new THREE.MeshBasicMaterial({
+                map: createArtworkCaptionTexture(summary),
+                transparent: true
             });
-            const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.015), plaqueMat);
-            plaque.position.set(0, -height / 2 - 0.18, 0.01);
-            artGroup.add(plaque);
+            const caption = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.95, 0.22), captionMat);
+            caption.position.set(0, -height / 2 - 0.22, frameDepth / 2 + 0.013);
+            caption.userData.showUrl = showUrl;
+            clickableArtworkMeshes.push(caption);
+            artGroup.add(caption);
 
             group.add(artGroup);
         }
@@ -788,6 +891,7 @@
          */
         async function init() {
             const container = document.getElementById('canvas-container');
+            await ensureCanvasFontsReady();
             const loaderStartTime = performance.now();
             setLoaderProgress(0, totalGallerySlots, loaderStartTime);
             clickableArtworkMeshes.length = 0;
@@ -974,7 +1078,8 @@
                             height: 1.3,
                             url: item.url,
                             title: item.title,
-                            showUrl: item.showUrl
+                            showUrl: item.showUrl,
+                            summary: item.summary
                         });
                         itemIndex++;
                         setLoaderProgress(itemIndex, totalGallerySlots, loaderStartTime);
