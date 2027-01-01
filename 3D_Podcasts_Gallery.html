@@ -51,6 +51,24 @@
             background-color: rgba(255, 255, 255, 0.2);
             transform: translateY(-1px);
         }
+        #credits-chip {
+            position: fixed;
+            left: 50%;
+            bottom: 18px;
+            transform: translate(-50%, 120%);
+            opacity: 0;
+            transition: transform 0.55s ease, opacity 0.55s ease;
+            z-index: 9;
+            pointer-events: none;
+        }
+        #credits-chip.show {
+            transform: translate(-50%, -56px);
+            opacity: 1;
+        }
+        #credits-chip.hide {
+            transform: translate(-50%, 120%);
+            opacity: 0;
+        }
     </style>
     <!-- Three.js Core -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -70,6 +88,10 @@
             <span class="whitespace-nowrap">بدء جولة العرض</span>
             <span class="whitespace-nowrap text-[10px] text-white/85">Start Screensaver</span>
         </button>
+    </div>
+
+    <div id="credits-chip" class="bg-black/50 backdrop-blur-md text-white/95 px-4 py-1 rounded-full border border-white/15 shadow-2xl text-[11px] sm:text-xs whitespace-nowrap">
+        Made with Love ❤️ in Bahrain 🇧🇭 by Hasan Aldoy.
     </div>
 
     <!-- Loading Overlay -->
@@ -261,6 +283,17 @@
             progressBar.style.width = `${Math.round(ratio * 100)}%`;
             progressText.textContent = `${Math.round(ratio * 100)}%`;
             etaText.textContent = `ETA ${formatEta(remainingSeconds)}`;
+        }
+
+        function showCreditsChip() {
+            const chip = document.getElementById('credits-chip');
+            if (!chip) return;
+            chip.classList.remove('hide');
+            chip.classList.add('show');
+            setTimeout(() => {
+                chip.classList.remove('show');
+                chip.classList.add('hide');
+            }, 5200);
         }
 
         async function loadGalleryManifest() {
@@ -1260,6 +1293,8 @@
                 loader.style.opacity = '0';
                 setTimeout(() => loader.style.display = 'none', 700);
             }, 350);
+
+            setTimeout(showCreditsChip, 10000);
         }
 
         /**
