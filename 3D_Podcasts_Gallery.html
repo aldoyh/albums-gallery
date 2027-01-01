@@ -742,7 +742,7 @@
                 trackGroup.add(fixture);
 
                 // Actual Three.js SpotLight creating realistic gallery wall cones
-                const spot = new THREE.SpotLight(0xfff1dc, spec.int + 0.35, 22, Math.PI / 4.2, 0.6, 2);
+                const spot = new THREE.SpotLight(0xfff1dc, spec.int + 0.08, 20, Math.PI / 4.4, 0.58, 2);
                 spot.position.set(...spec.from);
                 spot.target.position.set(...spec.to);
                 spot.castShadow = true;
@@ -1033,25 +1033,25 @@
             renderer.shadowMap.type = THREE.PCFSoftShadowMap;
             renderer.outputEncoding = THREE.sRGBEncoding;
             renderer.toneMapping = THREE.ACESFilmicToneMapping;
-            renderer.toneMappingExposure = 1.06;
+            renderer.toneMappingExposure = 0.84;
             container.appendChild(renderer.domElement);
 
             const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
 
             // Base Ambient & Hemisphere Fill Lights
-            hemiLight = new THREE.HemisphereLight(0xf7efe2, 0x6e523a, 0.38);
+            hemiLight = new THREE.HemisphereLight(0xf7efe2, 0x6e523a, 0.28);
             scene.add(hemiLight);
 
-            ambientLight = new THREE.AmbientLight(0xffffff, 0.16);
+            ambientLight = new THREE.AmbientLight(0xffffff, 0.1);
             scene.add(ambientLight);
 
-            keyLight = new THREE.DirectionalLight(0xfff5e8, 0.34);
+            keyLight = new THREE.DirectionalLight(0xfff5e8, 0.2);
             keyLight.position.set(-4.2, 6.9, -1.7);
             keyLight.target.position.set(0, 2.2, 0);
             scene.add(keyLight);
             scene.add(keyLight.target);
 
-            bounceLight = new THREE.PointLight(0xffe4c3, 0.28, 16, 2);
+            bounceLight = new THREE.PointLight(0xffe4c3, 0.1, 13, 2);
             bounceLight.position.set(0, 1.35, 0);
             scene.add(bounceLight);
 
@@ -1068,9 +1068,9 @@
                 roughnessMap: floorTextures.roughnessMap,
                 bumpMap: floorTextures.bumpMap,
                 bumpScale: 0.015,
-                roughness: 0.24,
+                roughness: 0.29,
                 metalness: 0.09,
-                clearcoat: 0.32,
+                clearcoat: 0.24,
                 clearcoatRoughness: 0.38
             });
             const floor = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), floorMat);
@@ -1218,7 +1218,7 @@
             const logoLoader = new THREE.TextureLoader();
             logoLoader.load('radio-bh-logo-round-corners.png', texture => {
                 const logoGeo = new THREE.PlaneGeometry(roomW * 0.95, roomD * 0.95);
-                const logoMat = new THREE.MeshBasicMaterial({ map: texture, transparent: true, opacity: 0.32, side: THREE.DoubleSide });
+                const logoMat = new THREE.MeshBasicMaterial({ map: texture, transparent: true, opacity: 0.2, side: THREE.DoubleSide });
                 const floorLogo = new THREE.Mesh(logoGeo, logoMat);
                 floorLogo.rotation.x = -Math.PI / 2;
                 floorLogo.position.set(0, 0.01, 0);
