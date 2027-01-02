@@ -98,3 +98,7 @@ http://localhost:8080/3D_Podcasts_Gallery.html
 
 ملف النشر الآلي عبر GitHub Actions:
 [.github/workflows/deploy-here-now.yml](/Users/aldoyh/Sites/RADIOBH/albums-gallery/.github/workflows/deploy-here-now.yml)
+
+---
+
+**التوقيع:** Hasan AlDoy
