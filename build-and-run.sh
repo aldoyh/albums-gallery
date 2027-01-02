@@ -143,13 +143,6 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-for _ in {1..30}; do
-  if curl --fail --silent --show-error "http://127.0.0.1:${PORT}/3D_Podcasts_Gallery.html" >/dev/null; then
-    break
-  fi
-  sleep 0.1
-done
-
 if ! kill -0 "${SERVER_PID}" 2>/dev/null; then
   echo "The local server stopped unexpectedly." >&2
   exit 1

@@ -588,24 +588,44 @@
         function createArtworkCaptionTexture(summary) {
             const canvas = document.createElement('canvas');
             canvas.width = 1024;
-            canvas.height = 192;
+            canvas.height = 128;
             const ctx = canvas.getContext('2d');
 
-            ctx.fillStyle = 'rgba(238, 232, 224, 0.96)';
+            ctx.fillStyle = 'rgba(221, 214, 204, 0.88)';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
             ctx.strokeStyle = '#c9bfb1';
-            ctx.lineWidth = 6;
+            ctx.lineWidth = 5;
             ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
 
-            const text = normalizeText(summary, 180);
+            const text = normalizeText(summary, 96);
+            const words = text.split(' ').filter(Boolean);
+            let line1 = '';
+            let line2 = '';
+            words.forEach(word => {
+                if ((line1 + ' ' + word).trim().length <= 34) {
+                    line1 = (line1 ? `${line1} ${word}` : word);
+                } else if ((line2 + ' ' + word).trim().length <= 34) {
+                    line2 = (line2 ? `${line2} ${word}` : word);
+                } else if (line2.length < 34) {
+                    line2 = `${line2}${line2 ? ' ' : ''}${word}`.slice(0, 34).trimEnd() + '…';
+                }
+            });
+            if (!line1) line1 = text;
+
             ctx.fillStyle = '#3a3129';
-            ctx.font = `500 44px ${canvasFontFamily}`;
+            ctx.font = `500 30px ${canvasFontFamily}`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+            if (line2) {
+                ctx.fillText(line1, canvas.width / 2, 44);
+                ctx.fillText(line2, canvas.width / 2, 84);
+            } else {
+                ctx.fillText(line1, canvas.width / 2, canvas.height / 2);
+            }
 
             const texture = new THREE.CanvasTexture(canvas);
+            texture.encoding = THREE.sRGBEncoding;
             texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
             return texture;
         }
@@ -690,12 +710,14 @@
                 }
             );
 
-            const captionMat = new THREE.MeshBasicMaterial({
+            const captionMat = new THREE.MeshStandardMaterial({
                 map: createArtworkCaptionTexture(summary),
-                transparent: true
+                transparent: true,
+                roughness: 0.92,
+                metalness: 0
             });
-            const caption = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.95, 0.22), captionMat);
-            caption.position.set(0, -height / 2 - 0.22, frameDepth / 2 + 0.013);
+            const caption = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.95, 0.14), captionMat);
+            caption.position.set(0, -height / 2 - 0.18, frameDepth / 2 + 0.013);
             caption.userData.showUrl = showUrl;
             clickableArtworkMeshes.push(caption);
             artGroup.add(caption);
@@ -833,185 +855,283 @@
             scene.add(benchGroup);
         }
 
-        function createLeafTexture(colors = ['#315f3b', '#4f8d59', '#89b16f']) {
+        function createLeafTexture(options) {
+            const {
+                width = 256,
+                height = 512,
+                colors = ['#315f3b', '#4f8d59', '#89b16f'],
+                veinCount = 10,
+                sideVeinAlpha = 0.18,
+                centerVeinAlpha = 0.36
+            } = options;
             const canvas = document.createElement('canvas');
-            canvas.width = 256;
-            canvas.height = 512;
+            canvas.width = width;
+            canvas.height = height;
             const ctx = canvas.getContext('2d');
 
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            const midX = canvas.width / 2;
-            const topY = 26;
-            const bottomY = canvas.height - 24;
-            const width = 90;
-
-            const grad = ctx.createLinearGradient(0, topY, 0, bottomY);
+            const grad = ctx.createLinearGradient(0, 0, 0, height);
             grad.addColorStop(0, colors[0]);
-            grad.addColorStop(0.65, colors[1]);
+            grad.addColorStop(0.58, colors[1]);
             grad.addColorStop(1, colors[2]);
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, width, height);
+
+            ctx.strokeStyle = `rgba(226,243,214,${centerVeinAlpha})`;
+            ctx.lineWidth = Math.max(2, width * 0.016);
+            ctx.beginPath();
+            ctx.moveTo(width / 2, 16);
+            ctx.lineTo(width / 2, height - 14);
+            ctx.stroke();
+
+            for (let i = 0; i < veinCount; i++) {
+                const y = 24 + i * ((height - 56) / Math.max(1, veinCount - 1));
+                const reach = width * (0.07 + (i / Math.max(1, veinCount - 1)) * 0.18);
+                ctx.strokeStyle = `rgba(220,238,210,${sideVeinAlpha})`;
+                ctx.lineWidth = Math.max(1, width * 0.0056);
+                ctx.beginPath();
+                ctx.moveTo(width / 2, y);
+                ctx.lineTo(width / 2 - reach, y + height * 0.03);
+                ctx.moveTo(width / 2, y);
+                ctx.lineTo(width / 2 + reach, y + height * 0.03);
+                ctx.stroke();
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.encoding = THREE.sRGBEncoding;
+            texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            return texture;
+        }
+
+        function createMonsteraLeafTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 640;
+            const ctx = canvas.getContext('2d');
+            const cx = canvas.width / 2;
+
+            const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            grad.addColorStop(0, '#2b5838');
+            grad.addColorStop(0.63, '#3a7348');
+            grad.addColorStop(1, '#5c9961');
 
             ctx.beginPath();
-            ctx.moveTo(midX, topY);
-            ctx.bezierCurveTo(midX + width, 130, midX + width * 0.9, 340, midX, bottomY);
-            ctx.bezierCurveTo(midX - width * 0.9, 340, midX - width, 130, midX, topY);
+            ctx.moveTo(cx, 34);
+            ctx.bezierCurveTo(cx + 188, 108, cx + 194, 406, cx, canvas.height - 22);
+            ctx.bezierCurveTo(cx - 194, 406, cx - 188, 108, cx, 34);
             ctx.closePath();
             ctx.fillStyle = grad;
             ctx.fill();
 
-            ctx.strokeStyle = 'rgba(230, 245, 220, 0.38)';
-            ctx.lineWidth = 4;
+            ctx.globalCompositeOperation = 'destination-out';
+            const holes = [
+                [cx - 88, 166, 24, 54, -0.26], [cx + 92, 176, 24, 58, 0.3],
+                [cx - 108, 252, 22, 48, -0.24], [cx + 110, 266, 20, 47, 0.24],
+                [cx - 92, 338, 16, 36, -0.16], [cx + 95, 350, 16, 35, 0.16]
+            ];
+            holes.forEach(([x, y, rx, ry, rot]) => {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate(rot);
+                ctx.beginPath();
+                ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+            ctx.globalCompositeOperation = 'source-over';
+
+            ctx.strokeStyle = 'rgba(228,244,218,0.34)';
+            ctx.lineWidth = 5;
             ctx.beginPath();
-            ctx.moveTo(midX, topY + 10);
-            ctx.lineTo(midX, bottomY - 6);
+            ctx.moveTo(cx, 42);
+            ctx.lineTo(cx, canvas.height - 30);
             ctx.stroke();
 
-            for (let i = 0; i < 10; i++) {
-                const y = topY + 32 + i * 40;
-                const branchLen = 24 + i * 3;
-                ctx.strokeStyle = 'rgba(219, 239, 209, 0.2)';
-                ctx.lineWidth = 1.6;
+            for (let i = 0; i < 12; i++) {
+                const y = 52 + i * 44;
+                const reach = 42 + i * 9;
+                ctx.strokeStyle = 'rgba(217,240,205,0.16)';
+                ctx.lineWidth = 1.8;
                 ctx.beginPath();
-                ctx.moveTo(midX, y);
-                ctx.lineTo(midX - branchLen, y + 15);
-                ctx.moveTo(midX, y);
-                ctx.lineTo(midX + branchLen, y + 15);
+                ctx.moveTo(cx, y);
+                ctx.lineTo(cx - reach, y + 24);
+                ctx.moveTo(cx, y);
+                ctx.lineTo(cx + reach, y + 24);
                 ctx.stroke();
             }
 
-            const tex = new THREE.CanvasTexture(canvas);
-            tex.encoding = THREE.sRGBEncoding;
-            tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-            return tex;
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.encoding = THREE.sRGBEncoding;
+            texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            return texture;
         }
 
-        function createLeafMesh(material, width, height, bend = 0.08) {
-            const geometry = new THREE.PlaneGeometry(width, height, 1, 10);
-            const positions = geometry.attributes.position;
-            const halfHeight = height / 2;
-            for (let i = 0; i < positions.count; i++) {
-                const y = positions.getY(i);
-                const t = (y + halfHeight) / height;
-                positions.setZ(i, Math.sin(t * Math.PI) * bend);
+        function createSnakeLeafTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 192;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            grad.addColorStop(0, '#223d23');
+            grad.addColorStop(0.52, '#3f5d33');
+            grad.addColorStop(1, '#8e9f58');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            for (let i = 0; i < 16; i++) {
+                const y = i * 34;
+                ctx.fillStyle = i % 2 === 0 ? 'rgba(130, 165, 92, 0.2)' : 'rgba(55, 88, 52, 0.22)';
+                ctx.fillRect(0, y, canvas.width, 22);
             }
-            positions.needsUpdate = true;
+
+            ctx.fillStyle = 'rgba(205, 187, 98, 0.48)';
+            ctx.fillRect(0, 0, 8, canvas.height);
+            ctx.fillRect(canvas.width - 8, 0, 8, canvas.height);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.encoding = THREE.sRGBEncoding;
+            texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            return texture;
+        }
+
+        function createProfileLeafMesh(material, config) {
+            const { length, width, bend = 0.1, cup = 0.06, twist = 0.2, wave = 0.01, waveFreq = 8 } = config;
+            const geometry = new THREE.PlaneGeometry(1, length, 18, 32);
+            const pos = geometry.attributes.position;
+            const halfLen = length / 2;
+
+            for (let i = 0; i < pos.count; i++) {
+                const nx = pos.getX(i);
+                const y = pos.getY(i);
+                const t = (y + halfLen) / length;
+                const profile = Math.pow(Math.sin(Math.PI * Math.max(0.01, Math.min(0.99, t))), 0.72);
+                const scaledX = nx * (width * (0.12 + 0.88 * profile));
+                let z = Math.sin(t * Math.PI) * bend + Math.abs(nx) * cup;
+                z += Math.sin((t * waveFreq + nx * 2.2) * Math.PI) * wave;
+                const ang = (t - 0.5) * twist;
+                const cos = Math.cos(ang);
+                const sin = Math.sin(ang);
+                pos.setXYZ(i, scaledX * cos - z * sin, y, scaledX * sin + z * cos);
+            }
+
+            pos.needsUpdate = true;
             geometry.computeVertexNormals();
             return new THREE.Mesh(geometry, material);
         }
 
-        function createPlanterBase() {
-            const planter = new THREE.Group();
+        function createStemPath(base, dirAngle, height, spread = 0.22) {
+            const sideX = Math.cos(dirAngle);
+            const sideZ = Math.sin(dirAngle);
+            const c1 = new THREE.Vector3(base.x + sideX * spread * 0.34, base.y + height * 0.33, base.z + sideZ * spread * 0.34);
+            const c2 = new THREE.Vector3(base.x + sideX * spread, base.y + height * 0.7, base.z + sideZ * spread);
+            const tip = new THREE.Vector3(base.x + sideX * spread * 1.18, base.y + height, base.z + sideZ * spread * 1.18);
+            return new THREE.CatmullRomCurve3([base, c1, c2, tip]);
+        }
 
-            const ceramicMat = new THREE.MeshPhysicalMaterial({
-                color: 0xb48f70,
-                roughness: 0.42,
+        function createStemMesh(curve, radius, material) {
+            const geo = new THREE.TubeGeometry(curve, 8, radius, 6, false);
+            const mesh = new THREE.Mesh(geo, material);
+            mesh.castShadow = true;
+            return mesh;
+        }
+
+        function addPotDetails(group) {
+            const pebbleMat = new THREE.MeshStandardMaterial({ color: 0x7f7a72, roughness: 0.9, metalness: 0 });
+            for (let i = 0; i < 8; i++) {
+                const a = (i / 8) * Math.PI * 2;
+                const r = 0.08 + (i % 5) * 0.033;
+                const pebble = new THREE.Mesh(new THREE.SphereGeometry(0.012 + (i % 3) * 0.004, 5, 5), pebbleMat);
+                pebble.position.set(Math.cos(a) * r, 0.568 + (i % 2) * 0.004, Math.sin(a) * r);
+                pebble.scale.y = 0.72;
+                pebble.receiveShadow = true;
+                group.add(pebble);
+            }
+        }
+
+        function createPlanterBase(style = 'terracotta') {
+            const group = new THREE.Group();
+            const styles = {
+                terracotta: { body: 0xa56f47, rim: 0xc89268, rough: 0.66, clear: 0.08 },
+                concrete: { body: 0x8f8c84, rim: 0xa6a39c, rough: 0.84, clear: 0.04 },
+                glaze: { body: 0x8398a4, rim: 0xa0b7c1, rough: 0.36, clear: 0.56 }
+            };
+            const look = styles[style] || styles.terracotta;
+
+            const potMat = new THREE.MeshPhysicalMaterial({
+                color: look.body,
+                roughness: look.rough,
                 metalness: 0.02,
-                clearcoat: 0.62,
+                clearcoat: look.clear,
                 clearcoatRoughness: 0.28
             });
             const rimMat = new THREE.MeshPhysicalMaterial({
-                color: 0xcfb195,
-                roughness: 0.34,
+                color: look.rim,
+                roughness: Math.max(0.2, look.rough - 0.1),
                 metalness: 0.03,
-                clearcoat: 0.72,
-                clearcoatRoughness: 0.2
+                clearcoat: Math.min(0.74, look.clear + 0.12),
+                clearcoatRoughness: 0.24
             });
-            const soilMat = new THREE.MeshStandardMaterial({
-                color: 0x3f3228,
-                roughness: 0.95,
-                metalness: 0
-            });
+            const soilMat = new THREE.MeshStandardMaterial({ color: 0x3b3028, roughness: 0.96, metalness: 0 });
 
-            const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.29, 0.54, 28), ceramicMat);
-            pot.position.y = 0.27;
+            const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.29, 0.56, 16), potMat);
+            pot.position.y = 0.28;
             pot.castShadow = true;
             pot.receiveShadow = true;
-            planter.add(pot);
+            group.add(pot);
 
-            const rim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.03, 12, 32), rimMat);
-            rim.position.y = 0.53;
+            const rim = new THREE.Mesh(new THREE.TorusGeometry(0.333, 0.028, 8, 20), rimMat);
+            rim.position.y = 0.55;
             rim.rotation.x = Math.PI / 2;
             rim.castShadow = true;
-            planter.add(rim);
+            group.add(rim);
 
-            const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.04, 20), soilMat);
-            soil.position.y = 0.53;
+            const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.04, 10), soilMat);
+            soil.position.y = 0.55;
             soil.receiveShadow = true;
-            planter.add(soil);
+            group.add(soil);
 
-            return planter;
+            addPotDetails(group);
+            return group;
         }
 
-        function createArecaPalmPlant(scale = 1) {
-            const plant = createPlanterBase();
-
-            const trunkMat = new THREE.MeshStandardMaterial({
-                color: 0x6f593f,
-                roughness: 0.8,
-                metalness: 0.02
-            });
-            const leafTexture = createLeafTexture(['#2f6140', '#4e8d5f', '#7caf74']);
+        function createMonsteraPlant(scale = 1, style = 'terracotta') {
+            const plant = createPlanterBase(style);
+            const stemMat = new THREE.MeshStandardMaterial({ color: 0x60503d, roughness: 0.8, metalness: 0.02 });
+            const leafTex = createMonsteraLeafTexture();
             const leafMat = new THREE.MeshPhysicalMaterial({
-                map: leafTexture,
-                alphaMap: leafTexture,
+                map: leafTex,
+                alphaMap: leafTex,
                 transparent: true,
                 side: THREE.DoubleSide,
-                roughness: 0.78,
+                roughness: 0.62,
                 metalness: 0,
-                clearcoat: 0.08,
+                clearcoat: 0.16,
+                clearcoatRoughness: 0.54,
                 depthWrite: false
             });
 
-            const stems = [
-                { x: -0.08, z: 0.04, h: 1.25, tiltX: -0.15, tiltZ: 0.08 },
-                { x: 0.05, z: -0.05, h: 1.1, tiltX: 0.12, tiltZ: -0.1 },
-                { x: 0, z: 0.02, h: 1.34, tiltX: 0.02, tiltZ: 0.05 }
-            ];
-
-            stems.forEach((s, stemIndex) => {
-                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.03, s.h, 10), trunkMat);
-                stem.position.set(s.x, 0.53 + s.h / 2, s.z);
-                stem.rotation.x = s.tiltX;
-                stem.rotation.z = s.tiltZ;
-                stem.castShadow = true;
+            const leaves = 8;
+            for (let i = 0; i < leaves; i++) {
+                const angle = (i / leaves) * Math.PI * 2 + (i % 2 ? 0.08 : -0.08);
+                const height = 0.82 + (i % 6) * 0.11;
+                const spread = 0.2 + (i % 4) * 0.05;
+                const base = new THREE.Vector3(Math.cos(angle) * 0.03, 0.56, Math.sin(angle) * 0.03);
+                const path = createStemPath(base, angle, height, spread);
+                const stem = createStemMesh(path, 0.01 + (i % 3) * 0.0015, stemMat);
                 plant.add(stem);
 
-                const crownY = 0.53 + s.h;
-                for (let i = 0; i < 6; i++) {
-                    const leaf = createLeafMesh(leafMat, 0.26, 0.78, 0.06);
-                    leaf.position.set(s.x, crownY - 0.03 + i * 0.01, s.z);
-                    leaf.rotation.y = (i / 6) * Math.PI * 2 + stemIndex * 0.35;
-                    leaf.rotation.x = -1.02 + i * 0.05;
-                    leaf.castShadow = true;
-                    plant.add(leaf);
-                }
-            });
-
-            plant.scale.setScalar(scale);
-            return plant;
-        }
-
-        function createSnakePlant(scale = 1) {
-            const plant = createPlanterBase();
-            const leafTexture = createLeafTexture(['#315038', '#588154', '#9dbe78']);
-            const leafMat = new THREE.MeshPhysicalMaterial({
-                map: leafTexture,
-                alphaMap: leafTexture,
-                transparent: true,
-                side: THREE.DoubleSide,
-                roughness: 0.72,
-                metalness: 0,
-                clearcoat: 0.1,
-                depthWrite: false
-            });
-
-            for (let i = 0; i < 12; i++) {
-                const angle = (i / 12) * Math.PI * 2;
-                const radius = 0.04 + (i % 3) * 0.05;
-                const height = 0.68 + (i % 5) * 0.11;
-                const leaf = createLeafMesh(leafMat, 0.16, height, 0.035);
-                leaf.position.set(Math.cos(angle) * radius, 0.56 + height / 2, Math.sin(angle) * radius);
-                leaf.rotation.y = angle + (i % 2 ? 0.2 : -0.2);
-                leaf.rotation.z = (i % 2 ? 1 : -1) * (0.03 + (i % 4) * 0.025);
+                const leaf = createProfileLeafMesh(leafMat, {
+                    length: 0.84 + (i % 4) * 0.09,
+                    width: 0.44 + (i % 3) * 0.04,
+                    bend: 0.11,
+                    cup: 0.08,
+                    twist: 0.3,
+                    wave: 0.008,
+                    waveFreq: 7
+                });
+                const tip = path.getPoint(1);
+                leaf.position.copy(tip);
+                leaf.rotation.y = angle + Math.PI * (0.88 + (i % 2) * 0.08);
+                leaf.rotation.x = -0.9 + (i % 3) * 0.08;
                 leaf.castShadow = true;
                 plant.add(leaf);
             }
@@ -1020,26 +1140,120 @@
             return plant;
         }
 
-        function addDecorPlants() {
-            const plantGroup = new THREE.Group();
-            const placements = [
-                { type: 'palm', pos: [-10.25, 0, -10.1], scale: 1.28, rot: 0.4 },
-                { type: 'snake', pos: [10.2, 0, -10.15], scale: 1.1, rot: -0.55 },
-                { type: 'snake', pos: [-10.2, 0, 10.1], scale: 1.06, rot: 0.64 },
-                { type: 'palm', pos: [10.25, 0, 10.1], scale: 1.24, rot: -0.72 },
-                { type: 'snake', pos: [3.85, 0, 2.85], scale: 0.95, rot: 0.22 }
-            ];
-
-            placements.forEach(item => {
-                const plant = item.type === 'palm'
-                    ? createArecaPalmPlant(item.scale)
-                    : createSnakePlant(item.scale);
-                plant.position.set(item.pos[0], item.pos[1], item.pos[2]);
-                plant.rotation.y = item.rot;
-                plantGroup.add(plant);
+        function createStrelitziaPlant(scale = 1, style = 'concrete') {
+            const plant = createPlanterBase(style);
+            const stemMat = new THREE.MeshStandardMaterial({ color: 0x6d5f49, roughness: 0.78, metalness: 0.02 });
+            const leafTex = createLeafTexture({
+                width: 220,
+                height: 560,
+                colors: ['#304f36', '#4e794a', '#7ca05d'],
+                veinCount: 18
+            });
+            const leafMat = new THREE.MeshPhysicalMaterial({
+                map: leafTex,
+                alphaMap: leafTex,
+                transparent: true,
+                side: THREE.DoubleSide,
+                roughness: 0.64,
+                metalness: 0,
+                clearcoat: 0.1,
+                depthWrite: false
             });
 
-            scene.add(plantGroup);
+            const leaves = 7;
+            for (let i = 0; i < leaves; i++) {
+                const angle = (i / leaves) * Math.PI * 2 + (i % 2 ? 0.12 : -0.1);
+                const base = new THREE.Vector3(Math.cos(angle) * 0.022, 0.56, Math.sin(angle) * 0.022);
+                const height = 0.9 + (i % 5) * 0.12;
+                const spread = 0.14 + (i % 3) * 0.04;
+                const path = createStemPath(base, angle, height, spread);
+                const stem = createStemMesh(path, 0.009, stemMat);
+                plant.add(stem);
+
+                const leaf = createProfileLeafMesh(leafMat, {
+                    length: 1.04 + (i % 3) * 0.08,
+                    width: 0.24 + (i % 2) * 0.03,
+                    bend: 0.16,
+                    cup: 0.11,
+                    twist: 0.22,
+                    wave: 0.009,
+                    waveFreq: 9
+                });
+                const tip = path.getPoint(1);
+                leaf.position.copy(tip);
+                leaf.rotation.y = angle;
+                leaf.rotation.x = -0.72 + (i % 3) * 0.05;
+                leaf.castShadow = true;
+                plant.add(leaf);
+            }
+
+            plant.scale.setScalar(scale);
+            return plant;
+        }
+
+        function createSnakePlant(scale = 1, style = 'glaze') {
+            const plant = createPlanterBase(style);
+            const leafTex = createSnakeLeafTexture();
+            const leafMat = new THREE.MeshPhysicalMaterial({
+                map: leafTex,
+                alphaMap: leafTex,
+                transparent: true,
+                side: THREE.DoubleSide,
+                roughness: 0.62,
+                metalness: 0,
+                clearcoat: 0.12,
+                depthWrite: false
+            });
+
+            const blades = 7;
+            for (let i = 0; i < blades; i++) {
+                const angle = (i / blades) * Math.PI * 2;
+                const ring = i % 4;
+                const radius = 0.018 + ring * 0.032;
+                const length = 0.76 + (i % 6) * 0.1;
+                const leaf = createProfileLeafMesh(leafMat, {
+                    length,
+                    width: 0.16 + ring * 0.022,
+                    bend: 0.1 + ring * 0.02,
+                    cup: 0.18,
+                    twist: 0.34,
+                    wave: 0.006,
+                    waveFreq: 6
+                });
+                leaf.position.set(Math.cos(angle) * radius, 0.56 + length / 2, Math.sin(angle) * radius);
+                leaf.rotation.y = angle + (i % 2 ? 0.16 : -0.16);
+                leaf.rotation.z = (i % 2 ? 1 : -1) * (0.04 + ring * 0.025);
+                leaf.castShadow = true;
+                plant.add(leaf);
+            }
+
+            plant.scale.setScalar(scale);
+            return plant;
+        }
+
+        function addFallbackDecorPlants() {
+            const group = new THREE.Group();
+            const plants = [
+                { type: 'monstera', pos: [-14.2, -1.0, -14.2], scale: 0.3, rot: 0.31, style: 'terracotta' },
+                { type: 'snake', pos: [14.2, -0.78, -14.2], scale: 0.2, rot: -0.46, style: 'glaze' }
+            ];
+
+            plants.forEach(item => {
+                const plant = item.type === 'monstera'
+                    ? createMonsteraPlant(item.scale, item.style)
+                    : item.type === 'strelitzia'
+                        ? createStrelitziaPlant(item.scale, item.style)
+                        : createSnakePlant(item.scale, item.style);
+                plant.position.set(item.pos[0], item.pos[1], item.pos[2]);
+                plant.rotation.y = item.rot;
+                group.add(plant);
+            });
+
+            scene.add(group);
+        }
+
+        async function addDecorPlants() {
+            addFallbackDecorPlants();
         }
 
         /**
@@ -1261,7 +1475,7 @@
             // Build Lights & Furniture
             buildTrackLighting();
             buildBench();
-            addDecorPlants();
+            await addDecorPlants();
 
             // Event Listeners
             setupControls(container);
@@ -1333,7 +1547,7 @@
             container.addEventListener('wheel', e => {
                 stopScreensaver();
                 e.preventDefault();
-                cameraState.fov = Math.max(30, Math.min(72, cameraState.fov + e.deltaY * 0.03));
+                cameraState.fov = Math.max(18, Math.min(72, cameraState.fov + e.deltaY * 0.03));
                 camera.fov = cameraState.fov;
                 camera.updateProjectionMatrix();
             }, { passive: false });
