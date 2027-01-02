@@ -1,58 +1,52 @@
 # Radio Bahrain 3D Gallery
 
-An interactive Three.js gallery that presents Radio Bahrain podcast and playlist artwork as a virtual museum. The experience includes a fully textured room, suspended track lighting, framed artwork on all four walls, and mouse, touch, keyboard, and scroll controls.
+An interactive Three.js museum-style gallery for Radio Bahrain episodes and playlists.  
+The scene combines realistic room materials, track lighting, compact artwork captions, validated per-artwork links, and smooth keyboard/mouse/touch navigation.
 
-## Screenshots
+## Latest screenshots
 
-### Gallery overview
+### Updated gallery overview
 
-![Radio Bahrain 3D Gallery overview](screenshot-20261230235549.png)
+![Radio Bahrain 3D Gallery updated overview](screenshot-202701020420-overview.png)
 
-### Walk-through view
+### Auto-tour (screensaver) angle
 
-![Radio Bahrain 3D Gallery alternate view](screenshot-20261230235622.png)
+![Radio Bahrain 3D Gallery screensaver view](screenshot-202701020420-screensaver.png)
 
-### Realism refresh (indoor plants + tiny captions)
+## Highlights
 
-![Radio Bahrain 3D Gallery realism refresh](screenshot-20270101124600.png)
+- 53 local artwork panels distributed across all four walls
+- Automatic year grouping + year placards in the room
+- Tajawal-powered compact labels under each artwork (1–2 lines)
+- Click behavior unified across artwork, frame, and label to open the mapped show URL
+- Lighting and tone rebalanced to reduce clipping and keep labels visually consistent with wall exposure
+- Performance-oriented indoor plant setup (lighter geometry, corner-safe placement)
+- Procedural wood floor, wall finish, ceiling treatment, and physically based frame/glass materials
+- WASD / arrow movement + mouse/touch look + wheel zoom + reset button
+- Optional slow screensaver tour mode
+- Loading overlay with progress and ETA
 
-## Features
+## Run locally
 
-- 53 local podcast and playlist thumbnails displayed across two rows on four walls
-- Artwork automatically grouped by release year in the gallery layout
-- Procedurally generated hardwood floor, plaster walls, and ceiling textures
-- Improved physically based materials for frames, artwork glass, floor varnish, and wall finishes
-- Enhanced room realism with refined light balance, color output, and shadow tuning
-- Realistic indoor plants (areca + snake-plant style) with textured leaves and soft shadows
-- Solid-oak bench and a subtle Radio Bahrain logo on the floor
-- Tiny Tajawal labels under each artwork with playlist summary text
-- Per-artwork links validated and opened directly from the artwork/caption/frame click target
-- Drag-to-look mouse and touch controls
-- WASD and arrow-key walking with camera bounds
-- Scroll-wheel zoom and a one-click reset control
-- Loading overlay with progress bar and ETA, plus fallback artwork states
-- Responsive canvas and HiDPI rendering
-
-## Requirements
-
-- A modern browser with WebGL enabled
-- A local web server
-- Internet access for the Tailwind CSS and Three.js CDN assets
-
-No package installation or build step is required.
-
-## Run Locally
-
-From the project directory, start any local static server. For example:
+### Quick start
 
 ```bash
-python3 -m http.server 8080
+./build-and-run.sh
 ```
 
-Then open:
+This validates files, prepares [dist/](/Users/aldoyh/Sites/RADIOBH/albums-gallery/dist), starts a local server, and opens:
 
 ```text
 http://localhost:8080/3D_Podcasts_Gallery.html
+```
+
+### Useful flags
+
+```bash
+./build-and-run.sh --port 8081
+./build-and-run.sh --no-open
+./build-and-run.sh --refresh
+./build-and-run.sh --build-only
 ```
 
 ## Controls
@@ -60,66 +54,44 @@ http://localhost:8080/3D_Podcasts_Gallery.html
 | Input | Action |
 | --- | --- |
 | Mouse drag | Look around |
-| `W` / Arrow Up | Move forward |
-| `S` / Arrow Down | Move backward |
-| `A` / Arrow Left | Move left |
-| `D` / Arrow Right | Move right |
-| Mouse wheel | Adjust zoom |
-| Touch drag | Look around on touch devices |
-| Reset View | Restore the starting camera position |
-| Start/Stop Screensaver | Toggle an infinite slow auto-tour around the gallery |
+| Touch drag | Look around (mobile/tablet) |
+| `W` / `A` / `S` / `D` | Move |
+| Arrow keys | Move |
+| Mouse wheel | Zoom in/out |
+| Reset View button | Restore initial camera |
+| Start/Stop Screensaver | Toggle auto-tour |
 
-Clicking any artwork opens its designated show (video/playlist) in a new tab. Clicking empty space falls back to the [Radio Bahrain YouTube channel](https://www.youtube.com/@Radio-Bahrain).
+## Content refresh pipeline
 
-## Project Files
-
-```text
-.
-├── 3D_Podcasts_Gallery.html       # Gallery scene, UI, and interaction logic
-├── radio-bh-logo-round-corners.png
-├── radio_bahrain_thumbs.json       # Exported YouTube thumbnail URLs
-├── radio_bahrain_thumbs_manifest.json # Thumbnail metadata (file, title, year, showUrl, description, summary)
-├── update.sh                       # Refreshes thumbnails + validates links + builds summaries
-├── thumbs/                         # 53 local gallery images (0.jpg–52.jpg)
-├── screenshot-20261230235549.png
-└── screenshot-20261230235622.png
-```
-
-## Refresh Thumbnail Data
-
-The included shell script retrieves playlist/video thumbnail metadata, validates playlist links, generates concise descriptions/summaries, and updates local files in `thumbs/` while showing progress and ETA.
+Use the update script to rebuild thumbnail metadata, validate links, and enrich descriptions/summaries:
 
 ```bash
 ./update.sh
 ```
 
-This script requires:
+Output is consumed from:
+
+- [thumbs/](/Users/aldoyh/Sites/RADIOBH/albums-gallery/thumbs)
+- [radio_bahrain_thumbs_manifest.json](/Users/aldoyh/Sites/RADIOBH/albums-gallery/radio_bahrain_thumbs_manifest.json)
+
+Requirements for the refresh script:
 
 - `yt-dlp`
 - `jq`
 
-The gallery uses local files from `thumbs/` and year metadata from `radio_bahrain_thumbs_manifest.json`.
+## Core project files
 
-## Browser Compatibility
+- [3D_Podcasts_Gallery.html](/Users/aldoyh/Sites/RADIOBH/albums-gallery/3D_Podcasts_Gallery.html): scene, rendering, UI, input handling
+- [build-and-run.sh](/Users/aldoyh/Sites/RADIOBH/albums-gallery/build-and-run.sh): validation/build/run helper
+- [update.sh](/Users/aldoyh/Sites/RADIOBH/albums-gallery/update.sh): metadata + thumbnail refresh
+- [radio_bahrain_thumbs_manifest.json](/Users/aldoyh/Sites/RADIOBH/albums-gallery/radio_bahrain_thumbs_manifest.json): artwork metadata + links + summaries
 
-The experience uses WebGL and standard modern browser APIs. For best results, use a current version of Chrome, Edge, Firefox, or Safari and enable hardware acceleration.
+## Browser requirements
 
-## Automated here.now Deployment
+- A modern browser with WebGL enabled
+- Hardware acceleration recommended
+- Internet access for CDN-hosted Three.js and Tailwind assets
 
-This repository includes a GitHub Actions workflow at [.github/workflows/deploy-here-now.yml](/Users/aldoyh/Sites/RADIOBH/albums-gallery/.github/workflows/deploy-here-now.yml) that publishes the gallery to `gallery.radiobh.here.now` on pushes to `main` (and also supports manual runs).
+## Deployment
 
-Required GitHub settings:
-
-- Repository secret: `HERENOW_API_KEY`
-- Repository variable: `HERENOW_SLUG` (optional; defaults to `frosty-island-wss6`)
-- Repository variable: `HERENOW_WORKSPACE` (optional; defaults to `radiobh`)
-
-## Privacy
-
-The page loads:
-
-- Three.js from cdnjs
-- Tailwind CSS from the Tailwind CDN
-- Artwork and logo assets from the local `thumbs/` and project directories
-
-An empty local asset or unavailable CDN will affect the corresponding visual component.
+GitHub Actions workflow: [.github/workflows/deploy-here-now.yml](/Users/aldoyh/Sites/RADIOBH/albums-gallery/.github/workflows/deploy-here-now.yml)
